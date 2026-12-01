@@ -8,4 +8,4 @@ python-dotenv==1.2.4
 requests==2.34.2
 django-autocomplete-light==5.0.0
 pymongo==4.19.0
-django-ninja==1.7.1
+django-ninja==1.8.0
