@@ -5,6 +5,13 @@
 
 
 
+## [2.4.3](https://github.com/arenaxr/arena-account/compare/v2.4.2...v2.4.3) (2026-12-04)
+
+
+### Documentation
+
+* title dependency rollups fix(deps) so they get released ([8c02b52](https://github.com/arenaxr/arena-account/commit/8c02b524ef88e6f89613cf2d847204b2926ff18d))
+
 ## [2.4.2](https://github.com/arenaxr/arena-account/compare/v2.4.1...v2.4.2) (2026-12-02)
 
 
