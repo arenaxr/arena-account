@@ -33,7 +33,7 @@ HOSTNAME=localhost python3 manage.py test
 
 `HOSTNAME` is mandatory: `users/startup.py` stores it as the `django_site` name, and without it the test database migration fails with `IntegrityError: NOT NULL constraint failed: django_site.name`. Putting `HOSTNAME=localhost` in your local `.env` also works, since `manage.py` calls `load_dotenv()` — but `make test` sets neither, so use one or the other.
 
-The 146 tests take about 10s, yet the run takes about 40s. `post_migrate` calls `get_persist_db()`, which waits out a 30s MongoDB server-selection timeout and prints:
+The 148 tests take about 10s, yet the run takes about 40s. `post_migrate` calls `get_persist_db()`, which waits out a 30s MongoDB server-selection timeout and prints:
 
 ```
 arena_persist: connecting...

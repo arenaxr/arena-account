@@ -68,6 +68,7 @@ MQTT Publish topics:
 
 MQTT Subscribe topics:
 - $NETWORK
+- realm/g/public/p/+
 - realm/s/public/+/+/+/+
 - realm/s/public/+/+/+/+/anonymous-mike_0799265009/#
 
@@ -87,6 +88,8 @@ MQTT Publish topics:
 
 MQTT Subscribe topics:
 - $NETWORK
+- realm/g/mwfarbnook/p/+
+- realm/g/public/p/+
 - realm/s/mwfarb/allow-editors/+/+/+
 - realm/s/mwfarb/allow-editors/+/+/+/mwfarbnook_0799265009/#
 - realm/s/mwfarbnook/+/+/+/+
