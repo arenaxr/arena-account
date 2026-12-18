@@ -21,7 +21,7 @@ from django.contrib.auth.models import AnonymousUser, User
 from django.test import TestCase, override_settings
 
 from users.models import Namespace, Scene
-from users.mqtt import DEF_JWT_DURATION, generate_arena_token
+from users.mqtt import DEF_JWT_DURATION, filter_covers, generate_arena_token
 from users.tests.mqtt_keys import (
     MISSING_KEY_PATH,
     PRIVATE_KEY_PATH,
@@ -450,6 +450,7 @@ class AuthenticatedScenePermissionTests(ArenaTokenTestCase):
                 "realm/g/bob/p/+",
                 "realm/s/bob/+/+/+/+",
                 "realm/s/bob/+/+/+/+/bob_0000000001/#",
+                "realm/s/bob/+/p/+/#",
             ],
         )
 
@@ -511,6 +512,7 @@ class AuthenticatedScenePermissionTests(ArenaTokenTestCase):
                 "realm/g/carol/p/+",
                 "realm/s/+/+/+/+/+",
                 "realm/s/+/+/+/+/+/root_0000000001/#",
+                "realm/s/+/+/p/+/#",
             ],
         )
         self.assertNotIn("realm/d/root/#", claims["publ"])
@@ -594,6 +596,25 @@ class AuthenticatedScenePermissionTests(ArenaTokenTestCase):
                 self.assertIn(f"realm/s/{namespace}/", joined)
 
 
+    def test_program_writers_can_read_program_output(self):
+        """Whoever may write to programs in a scene may also read their stdout and stderr."""
+        cases = (
+            (self.bob, "bob", "bob/scene1"),  # owner
+            (self.staff, "root", "carol/plain"),  # staff
+            (self.edith, "edith", "carol/shared"),  # scene editor
+            (self.edith, "edith", "frank/any"),  # namespace editor
+            (self.anon, "anonymous-mike", "carol/pubwrite"),  # public_write scene
+        )
+        for user, username, ns_scene in cases:
+            with self.subTest(username=username, scene=ns_scene):
+                claims = self.claims(
+                    user=user, username=username, realm=REALM, ns_scene=ns_scene, ids=make_ids(username)
+                )
+                for stream in ("stdout", "stderr"):
+                    topic = f"realm/s/{ns_scene}/p/rt1/mod1/-/{stream}"
+                    self.assertTrue(any(filter_covers(sub, topic) for sub in claims["subs"]), topic)
+
+
 class GeneralContextTokenTests(ArenaTokenTestCase):
     def test_anonymous_general_token_reads_public_namespace_only(self):
         uid = "anonymous-mike_0000000001"
@@ -632,6 +653,7 @@ class GeneralContextTokenTests(ArenaTokenTestCase):
                 "realm/g/public/p/+",
                 "realm/s/bob/+/+/+/+",
                 "realm/s/bob/+/+/+/+/bob_0000000001/#",
+                "realm/s/bob/+/p/+/#",
                 "realm/s/public/+/+/+/+",
                 "realm/s/public/+/+/+/+/bob_0000000001/#",
             ],

@@ -9,6 +9,7 @@ import unittest
 
 from users.mqtt import (
     clean_topics,
+    filter_covers,
     topicv2_add_evhost,
     topicv2_add_rrhost,
     topicv2_add_scene_reader,
@@ -82,6 +83,11 @@ class CleanTopicsTests(unittest.TestCase):
         (the token is just slightly larger), pinned here so a change is visible.
         """
         self.assertEqual(clean_topics(["realm/s/#", "realm/s"]), ["realm/s", "realm/s/#"])
+
+    def test_singlelevel_wildcard_does_not_collapse_multilevel_filter(self):
+        """'+' stands for one level only, so it does not cover the deeper levels a '#' allows."""
+        topics = ["realm/s/bob/+/+/+/+", "realm/s/bob/+/p/+/#"]
+        self.assertEqual(clean_topics(topics), topics)
 
     def test_is_idempotent(self):
         topics = [
@@ -232,3 +238,28 @@ class Topicv2BuilderTests(unittest.TestCase):
         topicv2_add_scene_reader(self.pubs, self.subs, "realm", "ns", "scene", {})
         self.assertEqual(self.pubs, ["$NETWORK/latency"])
         self.assertEqual(self.subs, ["$NETWORK", "realm/s/ns/scene/+/+/+"])
+
+
+class FilterCoversTests(unittest.TestCase):
+    """filter_covers(have, other) follows the broker's JWT plugin check of a subscription."""
+
+    def test_cases(self):
+        cases = [
+            ("realm/s/#", "realm/s/ns/scene", True),
+            ("realm/s/#", "realm/s/ns/#", True),
+            ("realm/s/#", "realm/s", False),  # '#' needs at least one level
+            ("realm/s/+", "realm/s/ns", True),
+            ("realm/s/+", "realm/s/+", True),
+            ("realm/s/+", "realm/s/#", False),  # '+' is one level, '#' may be many
+            ("realm/s/+/+/+/+", "realm/s/bob/+/p/+/#", False),
+            ("realm/s/ns", "realm/s/+", False),
+            ("realm/s/ns", "realm/s/ns/scene", False),
+            ("realm/s/ns/scene", "realm/s/ns", False),
+            ("#", "$NETWORK/latency", False),
+            ("+/latency", "$NETWORK/latency", False),
+            ("$NETWORK/+", "$NETWORK/latency", True),
+        ]
+        for have, other, expected in cases:
+            with self.subTest(have=have, other=other):
+                self.assertIs(filter_covers(have, other), expected)
+

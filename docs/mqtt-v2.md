@@ -52,6 +52,7 @@ MQTT Subscribe topics:
 - realm/s/mwfarb/test/+/+/+/mwfarbnook_0799265009/#
 - realm/s/mwfarbnook/+/+/+/+
 - realm/s/mwfarbnook/+/+/+/+/mwfarbnook_0799265009/#
+- realm/s/mwfarbnook/+/p/+/#
 
 ## General Context
 Pages (scenes, build, network, programs/dashboard)
@@ -92,7 +93,9 @@ MQTT Subscribe topics:
 - realm/g/public/p/+
 - realm/s/mwfarb/allow-editors/+/+/+
 - realm/s/mwfarb/allow-editors/+/+/+/mwfarbnook_0799265009/#
+- realm/s/mwfarb/allow-editors/p/+/#
 - realm/s/mwfarbnook/+/+/+/+
 - realm/s/mwfarbnook/+/+/+/+/mwfarbnook_0799265009/#
+- realm/s/mwfarbnook/+/p/+/#
 - realm/s/public/+/+/+/+
 - realm/s/public/+/+/+/+/mwfarbnook_0799265009/#
