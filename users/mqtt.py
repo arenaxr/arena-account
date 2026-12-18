@@ -15,7 +15,6 @@ from .models import (
     Namespace,
     Scene,
 )
-from .mqtt_match import topic_matches_sub
 from .versioning import API_V2
 
 PUBLIC_NAMESPACE = "public"
@@ -382,8 +381,33 @@ def clean_topics(topics):
     for topic in topics:
         add = True
         for have in _topics:
-            if topic_matches_sub(have, topic):
+            if filter_covers(have, topic):
                 add = False
         if add:
             _topics.append(topic)
     return _topics
+
+
+def filter_covers(have, other):
+    """
+    True when every topic allowed by the filter `other` is also allowed by the filter `have`.
+
+    Follows the broker's JWT plugin, which checks a subscription against the token's filters:
+    '+' covers one level but not a '#' in the subscription, and '#' covers one or more levels.
+    A '$' topic is only covered by a filter that names it, never by a leading wildcard.
+    """
+    have_levels = have.split("/")
+    other_levels = other.split("/")
+    if other.startswith("$") and have_levels[0] in ("+", "#"):
+        return False
+    for i, level in enumerate(have_levels):
+        if i >= len(other_levels):
+            return False
+        if level == "#":
+            return True
+        if level == "+":
+            if other_levels[i] == "#":
+                return False
+        elif level != other_levels[i]:
+            return False
+    return len(other_levels) == len(have_levels)
