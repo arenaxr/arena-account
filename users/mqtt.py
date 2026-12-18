@@ -324,6 +324,12 @@ def set_scene_perms_api_v2(
     if namespace:
         subs.append(f"{realm}/g/{namespace}/p/+")
         pubs.append(f"{realm}/g/{namespace}/p/+")
+    else:
+        # no scene requested, e.g. the dashboard: list runtimes only, so read without write.
+        # Anyone can already read the public ones with a token for any public scene.
+        subs.append(f"{realm}/g/{PUBLIC_NAMESPACE}/p/+")
+        if user.is_authenticated:
+            subs.append(f"{realm}/g/{username}/p/+")
     # pub (client): {runtime_realm}/s/<ns>/<scene>/p/{idTag}
     if sceneid and "userid" in ids:
         pubs.append(f"{realm}/s/{namespace}/{sceneid}/p/{ids['userclient']}/{ids['userid']}")

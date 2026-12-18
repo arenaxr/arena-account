@@ -608,6 +608,7 @@ class GeneralContextTokenTests(ArenaTokenTestCase):
             claims["subs"],
             [
                 "$NETWORK",
+                "realm/g/public/p/+",
                 "realm/s/public/+/+/+/+",
                 f"realm/s/public/+/+/+/+/{uid}/#",
             ],
@@ -627,12 +628,34 @@ class GeneralContextTokenTests(ArenaTokenTestCase):
             claims["subs"],
             [
                 "$NETWORK",
+                "realm/g/bob/p/+",
+                "realm/g/public/p/+",
                 "realm/s/bob/+/+/+/+",
                 "realm/s/bob/+/+/+/+/bob_0000000001/#",
                 "realm/s/public/+/+/+/+",
                 "realm/s/public/+/+/+/+/bob_0000000001/#",
             ],
         )
+
+    def test_staff_general_token_lists_own_and_public_runtimes(self):
+        claims = self.claims(user=self.staff, username="root", realm=REALM, ids=make_ids("root"))
+        runtimes = [topic for topic in claims["subs"] if topic.startswith("realm/g/")]
+        self.assertEqual(runtimes, ["realm/g/public/p/+", "realm/g/root/p/+"])
+
+    def test_general_token_never_writes_to_runtimes(self):
+        """Listing runtimes is read only; starting programs needs a token for a scene."""
+        for user, username in (
+            (self.anon, "anonymous-mike"),
+            (self.bob, "bob"),
+            (self.edith, "edith"),
+            (self.staff, "root"),
+        ):
+            with self.subTest(username=username):
+                claims = self.claims(
+                    user=user, username=username, realm=REALM, ids=make_ids(username)
+                )
+                written = [topic for topic in claims["publ"] if topic.startswith("realm/g/")]
+                self.assertEqual(written, [])
 
 
 class DeviceTokenTests(ArenaTokenTestCase):
