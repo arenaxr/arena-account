@@ -5,6 +5,25 @@
 
 
 
+## [2.5.0](https://github.com/arenaxr/arena-account/compare/v2.4.2...v2.5.0) (2026-12-18)
+
+
+### Features
+
+* let tokens without a scene list runtimes ([3cae952](https://github.com/arenaxr/arena-account/commit/3cae952a6eca23e20d03d6a0e5ed3f2c2f14ec19))
+* let tokens without a scene list runtimes ([56904dd](https://github.com/arenaxr/arena-account/commit/56904dd9e7204626df8c97ace43af59705346482))
+
+
+### Bug Fixes
+
+* keep the permission to read program output in tokens ([a626f55](https://github.com/arenaxr/arena-account/commit/a626f550d80e09db3f60df27d2ffcaad933c3b7d))
+* keep the permission to read program output in tokens ([9c0736a](https://github.com/arenaxr/arena-account/commit/9c0736a1d8a8a053d18f3677de183c0e4091ece4)), closes [#260](https://github.com/arenaxr/arena-account/issues/260)
+
+
+### Documentation
+
+* title dependency rollups fix(deps) so they get released ([8c02b52](https://github.com/arenaxr/arena-account/commit/8c02b524ef88e6f89613cf2d847204b2926ff18d))
+
 ## [2.4.2](https://github.com/arenaxr/arena-account/compare/v2.4.1...v2.4.2) (2026-12-02)
 
 
