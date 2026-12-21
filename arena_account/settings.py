@@ -15,6 +15,8 @@ import sys
 from pathlib import Path
 
 from django.contrib.messages import constants as messages
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management.utils import get_random_secret_key
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -23,14 +25,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # Note: runtime values are often replaced by Docker/container environment settings.
-# These defaults remain for local development only.
-SECRET_KEY = os.getenv(
-    "SECRET_KEY",
-    "tc9z5!qsr59+1@(h9v6oa4zhrwyf54vzk4tma@j$ky$mlj^#de",
-)
+# Local development sets DEBUG and SECRET_KEY in .env (see README.md).
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv("DEBUG", "True").lower() in ("1", "true", "yes")
+DEBUG = os.getenv("DEBUG", "False").lower() in ("1", "true", "yes")
+
+# SECURITY WARNING: keep the secret key used in production secret!
+# It signs sessions, CSRF tokens and password reset links, so every deployment sets its own.
+# Only test runs, which keep nothing, get a throwaway key.
+SECRET_KEY = os.getenv("SECRET_KEY")
+if not SECRET_KEY:
+    if sys.argv[1:2] == ["test"]:
+        SECRET_KEY = get_random_secret_key()
+    else:
+        raise ImproperlyConfigured("The SECRET_KEY environment variable is not set.")
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]", "arena-account", "host.docker.internal", "localhost"]
 ALLOWED_SCHEME = "https://"

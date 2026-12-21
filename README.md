@@ -44,7 +44,10 @@ GAUTH_DEVICE_CLIENTID=Google_OAuth_TV_and_Limited_Input_Client_ID
 GAUTH_DEVICE_CLIENTSECRET=Google_OAuth_TV_and_Limited_Input_Client_Secret
 MQTT_TOKEN_PRIVKEY=/path/to/your/test/key/file.pem
 DJANGO_LOG_LEVEL=DEBUG
+DEBUG=True
+SECRET_KEY=a_long_random_string
 ```
+   `SECRET_KEY` is required; generate one with `python3 -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"`. `DEBUG` is off unless set, so keep `DEBUG=True` for local development only.
 4. Create db: ```make migrate```
 5. Create admin user: ```python3 manage.py createsuperuser --email admin@example.com --username admin```
 
