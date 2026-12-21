@@ -5,6 +5,14 @@
 
 
 
+## [2.5.1](https://github.com/arenaxr/arena-account/compare/v2.5.0...v2.5.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* require SECRET_KEY and turn DEBUG off unless set ([12fc32c](https://github.com/arenaxr/arena-account/commit/12fc32cfea582866bf747fa1ceabf92b21a9ab7b))
+* require SECRET_KEY and turn DEBUG off unless set ([e85e6dc](https://github.com/arenaxr/arena-account/commit/e85e6dc4a94419a75d565213e1c86b2b032009d7))
+
 ## [2.5.0](https://github.com/arenaxr/arena-account/compare/v2.4.2...v2.5.0) (2026-12-18)
 
 
