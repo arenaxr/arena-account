@@ -21,6 +21,21 @@ To develop the `arena-account` locally:
 
 That container route is what you want for migrations against the live stack. For the unit test suite you do not need the stack at all — see [Testing](#testing) below for the standalone route.
 
+## Settings and the deployment template
+
+No ARENA stack runs this repo's `arena_account/settings.py`, not even localdev. [arena-services-docker](https://github.com/arenaxr/arena-services-docker) renders its own copy from [`conf-templates/account-settings.py.tmpl`](https://github.com/arenaxr/arena-services-docker/blob/master/conf-templates/account-settings.py.tmpl) and mounts it over `arena_account/settings.py`. A change to `settings.py` does nothing in a stack until the template has it too.
+
+So when you change `settings.py`, open a PR in arena-services-docker that makes the same change to the template. Keep the template's deployment values:
+
+- `ALLOWED_HOSTS` ends with `$HOSTNAMES_LIST`, the stack's hostnames.
+- `DEBUG` is `False`.
+- `MQTT_TOKEN_PRIVKEY` is the key path inside the container.
+- `ACCOUNT_DEFAULT_HTTP_PROTOCOL` is `"https"`.
+- The database is in `db/`, where the stack mounts the account data.
+- `PUBSUB` takes the MQTT host and realm from `${HOSTNAME}` and `${ARENA_REALM}`.
+
+`init-config.sh` renders the template with `envsubst`, so a `$` in it starts a variable name; write a literal `$` as `${ESC}`. A server gets the new template the next time `init.sh` runs there.
+
 ## Testing
 
 The Django test suite runs standalone — it uses a throwaway SQLite database and needs neither the `arena-services-docker` stack nor MongoDB. Run it before committing; CI runs the same command on every PR and push to `main`.

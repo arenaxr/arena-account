@@ -8,6 +8,7 @@ Orientation for agents (and humans) working in this repo. Detailed docs live in 
 
 ## Conventions & development rules
 - [CONTRIBUTING.md](CONTRIBUTING.md) — mandatory rules for all contributors, **including agents**: dependency pinning, development rules.
+- Stacks never run [arena_account/settings.py](arena_account/settings.py): arena-services-docker mounts its own copy, rendered from `conf-templates/account-settings.py.tmpl` in that repo. Every change to `settings.py` needs the same change there. See [CONTRIBUTING.md](CONTRIBUTING.md#settings-and-the-deployment-template).
 
 ## Tests
 - `HOSTNAME=localhost python3 manage.py test` — the full suite (SQLite only; no MongoDB or Docker stack needed). `HOSTNAME` is mandatory, and a swallowed 30s MongoDB timeout at startup is expected.
