@@ -5,6 +5,32 @@
 
 
 
+## [2.6.0](https://github.com/arenaxr/arena-account/compare/v2.5.0...v2.6.0) (2027-01-02)
+
+
+### Features
+
+* let tokens without a scene list runtimes in namespaces the user edits ([486c607](https://github.com/arenaxr/arena-account/commit/486c6073f303b518379f1700a24784271eaf351f))
+
+
+### Bug Fixes
+
+* give no scene topics to users who may not read or write the scene ([34d1c91](https://github.com/arenaxr/arena-account/commit/34d1c912663514f567c04de3116b1a4f84437a7f))
+* grant host rights only for the requested scene ([1d3d927](https://github.com/arenaxr/arena-account/commit/1d3d9276227ec9710662ec2bf5e1c10a3a3eb15a))
+* leave out video call claims when the user may not enter the scene ([7c31ef3](https://github.com/arenaxr/arena-account/commit/7c31ef3fe21744ff420c7317e72975b9964af549))
+* let only scene owners, editors and staff publish runtime topics ([45cc2b7](https://github.com/arenaxr/arena-account/commit/45cc2b7a648b10cec09fb2f29a6fba99d89500c6))
+* narrow four token permissions and generate the token docs from the code ([88ed10c](https://github.com/arenaxr/arena-account/commit/88ed10c11cf8c124764e97de5b63f09dbae38b72))
+* require SECRET_KEY and turn DEBUG off unless set ([12fc32c](https://github.com/arenaxr/arena-account/commit/12fc32cfea582866bf747fa1ceabf92b21a9ab7b))
+* require SECRET_KEY and turn DEBUG off unless set ([e85e6dc](https://github.com/arenaxr/arena-account/commit/e85e6dc4a94419a75d565213e1c86b2b032009d7))
+
+
+### Documentation
+
+* drop the test count from AGENTS.md and CONTRIBUTING.md ([e1538f0](https://github.com/arenaxr/arena-account/commit/e1538f0a3ab929b4a0508515533b1243b3f58e7b))
+* generate the MQTT token examples from the code ([362d9ad](https://github.com/arenaxr/arena-account/commit/362d9ad806c49c0e25c5a1d47f6e3b07a62ed063))
+* note that settings.py changes need the arena-services-docker template too ([8b24ec8](https://github.com/arenaxr/arena-account/commit/8b24ec8c5e1b8f79ce7fd8ac54fd5e036239e114))
+* update the test count to 164 ([4cc6f51](https://github.com/arenaxr/arena-account/commit/4cc6f5143f567f3c1d1f928c2f0e86828420986a))
+
 ## [2.5.0](https://github.com/arenaxr/arena-account/compare/v2.4.2...v2.5.0) (2026-12-18)
 
 
