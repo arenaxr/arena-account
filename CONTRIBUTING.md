@@ -33,7 +33,7 @@ HOSTNAME=localhost python3 manage.py test
 
 `HOSTNAME` is mandatory: `users/startup.py` stores it as the `django_site` name, and without it the test database migration fails with `IntegrityError: NOT NULL constraint failed: django_site.name`. Putting `HOSTNAME=localhost` in your local `.env` also works, since `manage.py` calls `load_dotenv()` — but `make test` sets neither, so use one or the other.
 
-The 151 tests take about 10s, yet the run takes about 40s. `post_migrate` calls `get_persist_db()`, which waits out a 30s MongoDB server-selection timeout and prints:
+The tests take about 10s, yet the run takes about 40s. `post_migrate` calls `get_persist_db()`, which waits out a 30s MongoDB server-selection timeout and prints:
 
 ```
 arena_persist: connecting...
@@ -49,7 +49,25 @@ HOSTNAME=localhost python3 manage.py test users.tests.test_mqtt_match
 HOSTNAME=localhost python3 manage.py test users.tests.test_utils.ParsePersistDateTests.test_iso_string_with_zulu_suffix
 ```
 
-Only two of the eight modules are database-backed: `test_health` and `test_mqtt_token`, the only two that use Django's `TestCase`. Every other module — `test_middleware`, `test_models`, `test_mqtt_match`, `test_mqtt_topics`, `test_templatetags`, `test_utils` — uses `SimpleTestCase` or plain `unittest.TestCase`, so the runner skips test-database creation altogether: each finishes in under a second and never waits on MongoDB. `test_health` takes about 30s and `test_mqtt_token` about 40s, almost all of it that wait.
+Only three of the nine modules are database-backed: `test_health`, `test_mqtt_token` and `test_token_examples`, the only three that use Django's `TestCase`. Every other module — `test_middleware`, `test_models`, `test_mqtt_match`, `test_mqtt_topics`, `test_templatetags`, `test_utils` — uses `SimpleTestCase` or plain `unittest.TestCase`, so the runner skips test-database creation altogether: each finishes in under a second and never waits on MongoDB. The three database-backed modules each take 30 to 40s on their own, almost all of it that wait.
+
+## Token examples in the docs
+
+[docs/mqtt-v1.md](docs/mqtt-v1.md) and [docs/mqtt-v2.md](docs/mqtt-v2.md) show the tokens this service issues under several conditions. They are generated from the examples in [users/token_examples.py](users/token_examples.py), so do not edit them by hand. `users/tests/test_token_examples.py` fails when a change alters the tokens the code issues. After such a change:
+
+```sh
+python3 manage.py token_examples          # rewrites both docs in a few seconds, without the MongoDB wait
+python3 manage.py token_examples --check  # changes nothing; fails if a doc is out of date
+```
+
+Read the doc diff as the permission change it is, and commit it with the code. `make token-docs` runs the same command. Neither needs `HOSTNAME` or `SECRET_KEY`.
+
+v2 tokens are requested the way clients request them, through `POST /user/v2/mqtt_auth` and the device page, with the random session number fixed. `/user/mqtt_auth` refuses v1 requests, so the v1 doc calls the remaining v1 code directly.
+
+- To show a new condition, add an `Example` to a section in `users/token_examples.py`, or a user, scene or grant to `create_world()`.
+- To show a new kind of token, add a `Section` to `V2_SECTIONS` and have `_request_v2()` request that token the way its client does.
+
+Then run the command and commit the docs.
 
 ## Code Style
 - Follow standard Python formatting guidelines (`black` and `PEP 8`).

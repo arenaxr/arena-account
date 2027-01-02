@@ -2,6 +2,7 @@ import base64
 import datetime
 import os
 import re
+from collections import namedtuple
 
 import jwt
 from django.conf import settings
@@ -69,16 +70,6 @@ def generate_arena_token(
         perm["video"] = p.video_conference
         perm["users"] = p.users
 
-    # add jitsi server params if a/v scene
-    if ns_scene and "camid" in ids and perm["users"] and perm["video"]:
-        host = os.getenv("HOSTNAME")
-        headers = {"kid": host}
-        payload["aud"] = "arena"
-        payload["iss"] = "arena-account"
-        # we use the scene name as the jitsi room name, handle RFC 3986 reserved chars as = '_'
-        roomname = re.sub(r"[!#$&'()*+,\/:;=?@[\]]", "_", ns_scene.lower())
-        payload["room"] = roomname
-
     # ns_scene, ns_device can/must contain only one '/'
     namespace = sceneid = deviceid = None
     if ns_scene:
@@ -94,6 +85,20 @@ def generate_arena_token(
         namespace = parts[0]
         deviceid = parts[1]
 
+    # what the user may do in the requested scene
+    rights = scene_rights(user, username, namespace, sceneid, perm, version=version) if sceneid else None
+
+    # add jitsi server params if a/v scene, for users admitted to it
+    admitted = sceneid and (rights.read or rights.write)
+    if admitted and "camid" in ids and perm["users"] and perm["video"]:
+        host = os.getenv("HOSTNAME")
+        headers = {"kid": host}
+        payload["aud"] = "arena"
+        payload["iss"] = "arena-account"
+        # we use the scene name as the jitsi room name, handle RFC 3986 reserved chars as = '_'
+        roomname = re.sub(r"[!#$&'()*+,\/:;=?@[\]]", "_", ns_scene.lower())
+        payload["room"] = roomname
+
     pubs = []
     subs = []
 
@@ -101,9 +106,9 @@ def generate_arena_token(
     # scene and user session permissions
     if not deviceid:
         if version == API_V2:
-            pubs, subs = set_scene_perms_api_v2(user, username, realm, namespace, sceneid, ids, perm)
+            pubs, subs = set_scene_perms_api_v2(user, username, realm, namespace, sceneid, ids, perm, rights)
         else:
-            pubs, subs = set_scene_perms_api_v1(user, username, realm, namespace, sceneid, ids, perm)
+            pubs, subs = set_scene_perms_api_v1(user, username, realm, namespace, sceneid, ids, perm, rights)
 
     # -- NON-VERSIONED API TOPICS --
     # device permissions
@@ -138,6 +143,41 @@ def generate_arena_token(
     return jwt.encode(payload, private_key, algorithm="RS256", headers=headers)
 
 
+SceneRights = namedtuple("SceneRights", ["read", "write", "granted_write"])
+
+
+def scene_rights(user, username, namespace, sceneid, perm, version=API_V2):
+    """What the user may do in the requested scene.
+
+    granted_write comes from the user's own rights: staff, the namespace owner, or an editor of the
+    scene or its namespace. v1 knows only scene editors, and no viewers. read and write also count
+    the scene's public settings, which apply to users who are not logged in only when the scene
+    admits anonymous users.
+    """
+    granted_read = granted_write = False
+    if user.is_authenticated:
+        scene_name = f"{namespace}/{sceneid}"
+        if user.is_staff or namespace == username:
+            granted_read = granted_write = True
+        elif version == API_V2:
+            granted_write = (
+                Namespace.objects.filter(name=namespace, editors=user).exists()
+                or Scene.objects.filter(name=scene_name, editors=user).exists()
+            )
+            granted_read = granted_write or (
+                Namespace.objects.filter(name=namespace, viewers=user).exists()
+                or Scene.objects.filter(name=scene_name, viewers=user).exists()
+            )
+        else:
+            granted_read = granted_write = Scene.objects.filter(name=scene_name, editors=user).exists()
+    admitted = user.is_authenticated or perm["anonymous_users"]
+    return SceneRights(
+        read=granted_read or (admitted and perm["public_read"]),
+        write=granted_write or (admitted and perm["public_write"]),
+        granted_write=granted_write,
+    )
+
+
 def set_scene_perms_api_v1(
     user,
     username,
@@ -146,6 +186,7 @@ def set_scene_perms_api_v1(
     sceneid,
     ids,
     perm,
+    rights,
 ):
     """V1 Topic Notes:
     Does _NOT_ use ./topics.py
@@ -189,9 +230,9 @@ def set_scene_perms_api_v1(
     pubs.append(f"{realm}/env/{PUBLIC_NAMESPACE}/#")
     # anon/non-owners have rights to view scene objects only
     if sceneid and not user.is_staff:
+        if not rights.read and not rights.write:
+            return pubs, subs  # anonymous users refused, or neither read nor write access
         # did the user set specific public read or public write?
-        if not user.is_authenticated and not perm["anonymous_users"]:
-            return pubs, subs  # anonymous not permitted
         if perm["public_read"]:
             subs.append(f"{realm}/s/{namespace}/{sceneid}/#")
             # Interactivity to extent of viewing objects is similar to publishing env
@@ -238,6 +279,7 @@ def set_scene_perms_api_v2(
     sceneid,
     ids,
     perm,
+    rights,
 ):
     """V2 Topic Notes:
     See ./topics.py
@@ -284,14 +326,20 @@ def set_scene_perms_api_v2(
                     topicv2_add_scene_reader(pubs, subs, realm, u_scene.namespace, u_scene.sceneid, ids)
     # anon/non-owners have rights to view scene objects only
     if sceneid:
+        if not rights.read and not rights.write:
+            return pubs, subs  # anonymous users refused, or neither read nor write access
         # did the user set specific public read or public write?
-        if not user.is_authenticated and not perm["anonymous_users"]:
-            return pubs, subs  # anonymous not permitted
         # objectid - o
         if perm["public_read"]:
             topicv2_add_scene_reader(pubs, subs, realm, namespace, sceneid, ids)
         if perm["public_write"]:
             topicv2_add_scene_writer(pubs, subs, realm, namespace, sceneid, ids)
+        # render-fusion/environment hosts: only for the requested scene, and only for its writers
+        if "userid" in ids and rights.write:
+            if "renderfusionid" in ids:
+                topicv2_add_rrhost(pubs, subs, realm, namespace, sceneid, ids["userclient"])
+            if "environmentid" in ids:
+                topicv2_add_evhost(pubs, subs, realm, namespace, sceneid, ids["userclient"])
     # (all) everyone should be able to read all public scenes
     if not sceneid:
         topicv2_add_scene_reader(pubs, subs, realm, PUBLIC_NAMESPACE, "+", ids)
@@ -319,10 +367,14 @@ def set_scene_perms_api_v2(
         pubs.append(f"{realm}/s/{namespace}/{sceneid}/e/{ids['userclient']}/{ids['userid']}/-")
         pubs.append(f"{realm}/s/{namespace}/{sceneid}/d/{ids['userclient']}/{ids['userid']}/-")
     # scene runtime manager
-    # sub (client): {runtime_realm}/g/<ns>/p/{runtime_uuid}
-    if namespace:
+    # runtimes announce themselves, keep alive and leave on {runtime_realm}/g/<ns>/p/{runtime_uuid}
+    # sub (client): everyone in the scene may list them
+    # pub: only the scene's owner, editors and staff; starting a program goes to the scene's own
+    # program topic instead (see below)
+    if sceneid:
         subs.append(f"{realm}/g/{namespace}/p/+")
-        pubs.append(f"{realm}/g/{namespace}/p/+")
+        if rights.granted_write:
+            pubs.append(f"{realm}/g/{namespace}/p/+")
     else:
         # no scene requested, e.g. the dashboard: list runtimes only, so read without write.
         # Anyone can already read the public ones with a token for any public scene.
@@ -347,10 +399,6 @@ def topicv2_add_scene_writer(pubs, subs, realm, namespaceid, sceneid, ids):
     pubs.append(f"{realm}/s/{namespaceid}/{sceneid}/p/{ids['userclient']}/+")
     if "userid" in ids:
         pubs.append(f"{realm}/s/{namespaceid}/{sceneid}/o/{ids['userclient']}/+/+")
-        if sceneid and "renderfusionid" in ids:
-            topicv2_add_rrhost(pubs, subs, realm, namespaceid, sceneid, ids["userclient"])
-        if sceneid and "environmentid" in ids:
-            topicv2_add_evhost(pubs, subs, realm, namespaceid, sceneid, ids["userclient"])
     # scene runtime manager
     # pub (editor): {runtime_realm}/s/<ns>/<scene>/p/{runtime_uuid}/{module_uuid}/-/stdin
     # sub (editor): {runtime_realm}/s/<ns>/<scene>/p/{runtime_uuid}/{module_uuid}/-/out|err

@@ -14,6 +14,7 @@ Namespace permission rows.
 
 import datetime
 import os
+import re
 from unittest import mock
 
 import jwt
@@ -33,6 +34,15 @@ from users.tests.mqtt_keys import (
 
 REALM = "realm"
 
+
+
+def host_topics(claims, userclient):
+    """The render-fusion and environment host grants in a token: publish, then subscribe."""
+    host_pub = re.compile(rf"/[re]/{re.escape(userclient)}/-(/\+)?$")
+    host_sub = re.compile(r"/[re]/\+/\+/-/#$")
+    return [t for t in claims.get("publ", []) if host_pub.search(t)] + [
+        t for t in claims.get("subs", []) if host_sub.search(t)
+    ]
 
 @override_settings(MQTT_TOKEN_PRIVKEY=PRIVATE_KEY_PATH)
 class ArenaTokenTestCase(TestCase):
@@ -238,7 +248,6 @@ class AnonymousScenePermissionTests(ArenaTokenTestCase):
             claims["publ"],
             [
                 "$NETWORK/latency",
-                "realm/g/carol/p/+",
                 f"realm/s/carol/plain/+/{uid}_web/{uid}",
                 f"realm/s/carol/plain/+/{uid}_web/{uid}/+",
                 f"realm/s/carol/plain/u/{uid}_web/handLeft_{uid}",
@@ -267,17 +276,32 @@ class AnonymousScenePermissionTests(ArenaTokenTestCase):
         self.assertEqual(claims["publ"], ["$NETWORK/latency"])
         self.assertNotIn("subs", claims)
 
-    def test_public_read_disabled_removes_scene_subscriptions(self):
+    def test_public_read_disabled_grants_no_scene_access(self):
+        """A visitor who may neither read nor write the scene gets nothing for it."""
         claims = self.claims(
             user=self.anon,
             username="anonymous-mike",
             realm=REALM,
             ns_scene="carol/noread",
+            ids=make_ids("anonymous-mike", camid=True, handleftid=True),
+        )
+        self.assertEqual(claims["publ"], ["$NETWORK/latency"])
+        self.assertNotIn("subs", claims)
+
+    def test_public_write_without_public_read_still_admits_visitors(self):
+        """Write access alone is enough to be in the scene: presence and object writes stay."""
+        Scene.objects.create(name="carol/dropbox", public_read=False, public_write=True)
+        uid = "anonymous-mike_0000000001"
+        claims = self.claims(
+            user=self.anon,
+            username="anonymous-mike",
+            realm=REALM,
+            ns_scene="carol/dropbox",
             ids=make_ids("anonymous-mike"),
         )
-        self.assertEqual(claims["subs"], ["realm/g/carol/p/+"])
-        for topic in claims["subs"]:
-            self.assertNotIn("carol/noread", topic)
+        self.assertIn(f"realm/s/carol/dropbox/+/{uid}_web/{uid}", claims["publ"])
+        self.assertIn(f"realm/s/carol/dropbox/o/{uid}_web/#", claims["publ"])
+        self.assertNotIn("realm/s/carol/dropbox/+/+/+", claims["subs"])
 
     def test_public_write_enabled_adds_scene_object_publish(self):
         uid = "anonymous-mike_0000000001"
@@ -292,7 +316,6 @@ class AnonymousScenePermissionTests(ArenaTokenTestCase):
             claims["publ"],
             [
                 "$NETWORK/latency",
-                "realm/g/carol/p/+",
                 f"realm/s/carol/pubwrite/+/{uid}_web/{uid}",
                 f"realm/s/carol/pubwrite/+/{uid}_web/{uid}/+",
                 f"realm/s/carol/pubwrite/o/{uid}_web/#",
@@ -329,7 +352,6 @@ class AnonymousScenePermissionTests(ArenaTokenTestCase):
             claims["publ"],
             [
                 "$NETWORK/latency",
-                "realm/g/carol/p/+",
                 f"realm/s/carol/nousers/d/{uid}_web/{uid}/-",
                 f"realm/s/carol/nousers/e/{uid}_web/{uid}/-",
                 f"realm/s/carol/nousers/p/{uid}_web/{uid}",
@@ -391,23 +413,54 @@ class JitsiClaimTests(ArenaTokenTestCase):
         for claim in ("aud", "iss", "room"):
             self.assertNotIn(claim, claims)
 
-    def test_jitsi_claims_still_minted_when_anonymous_users_disabled(self):
-        """Documents current behaviour, which looks like a gap.
+    def test_no_jitsi_claims_when_anonymous_users_disabled(self):
+        """A caller refused every topic of the scene gets no video call for it either."""
+        for version in ("v2", "v1"):
+            with self.subTest(version=version):
+                claims = self.claims(
+                    user=self.anon,
+                    username="anonymous-mike",
+                    realm=REALM,
+                    ns_scene="carol/noanon",
+                    ids=make_ids("anonymous-mike", camid=True),
+                    version=version,
+                )
+                for claim in ("aud", "iss", "room"):
+                    self.assertNotIn(claim, claims)
 
-        The a/v block only consults the 'users' and 'video_conference' flags, so
-        an anonymous caller who is refused every MQTT topic on the scene
-        (anonymous_users=False) still receives aud/iss/room for that scene's
-        Jitsi room. Pinned here so any change to this is deliberate.
-        """
+    def test_no_jitsi_claims_without_read_or_write_access(self):
+        for user, username in ((self.anon, "anonymous-mike"), (self.bob, "bob")):
+            with self.subTest(username=username):
+                claims = self.claims(
+                    user=user,
+                    username=username,
+                    realm=REALM,
+                    ns_scene="carol/noread",
+                    ids=make_ids(username, camid=True),
+                )
+                for claim in ("aud", "iss", "room"):
+                    self.assertNotIn(claim, claims)
+
+    def test_jitsi_claims_for_granted_users_of_an_unreadable_scene(self):
+        private = Scene.objects.create(name="carol/private", public_read=False)
+        private.viewers.add(self.edith)
         claims = self.claims(
-            user=self.anon,
-            username="anonymous-mike",
+            user=self.edith,
+            username="edith",
+            realm=REALM,
+            ns_scene="carol/private",
+            ids=make_ids("edith", camid=True),
+        )
+        self.assertEqual(claims["room"], "carol_private")
+
+    def test_jitsi_claims_for_logged_in_users_when_anonymous_users_disabled(self):
+        claims = self.claims(
+            user=self.bob,
+            username="bob",
             realm=REALM,
             ns_scene="carol/noanon",
-            ids=make_ids("anonymous-mike", camid=True),
+            ids=make_ids("bob", camid=True),
         )
-        self.assertEqual(claims["publ"], ["$NETWORK/latency"])
-        self.assertEqual(claims["aud"], "arena")
         self.assertEqual(claims["room"], "carol_noanon")
 
     def test_no_jitsi_claims_when_users_disabled(self):
@@ -462,12 +515,72 @@ class AuthenticatedScenePermissionTests(ArenaTokenTestCase):
             ns_scene="bob/scene1",
             ids=make_ids("bob", renderfusionid=True, environmentid=True),
         )
-        self.assertIn("realm/s/bob/+/r/bob_0000000001_web/-", claims["publ"])
-        self.assertIn("realm/s/bob/+/r/bob_0000000001_web/-/+", claims["publ"])
-        self.assertIn("realm/s/bob/+/e/bob_0000000001_web/-", claims["publ"])
-        self.assertIn("realm/s/bob/+/e/bob_0000000001_web/-/+", claims["publ"])
-        self.assertIn("realm/s/bob/+/r/+/+/-/#", claims["subs"])
-        self.assertIn("realm/s/bob/+/e/+/+/-/#", claims["subs"])
+        self.assertEqual(
+            host_topics(claims, "bob_0000000001_web"),
+            [
+                "realm/s/bob/scene1/e/bob_0000000001_web/-",
+                "realm/s/bob/scene1/e/bob_0000000001_web/-/+",
+                "realm/s/bob/scene1/r/bob_0000000001_web/-",
+                "realm/s/bob/scene1/r/bob_0000000001_web/-/+",
+                "realm/s/bob/scene1/e/+/+/-/#",
+                "realm/s/bob/scene1/r/+/+/-/#",
+            ],
+        )
+
+    def test_host_grants_cover_only_the_requested_scene(self):
+        """Writers of the scene get host rights there, and nowhere else."""
+        cases = (
+            (self.bob, "bob", "bob/scene1"),  # owner
+            (self.staff, "root", "carol/plain"),  # staff
+            (self.edith, "edith", "carol/shared"),  # scene editor
+            (self.edith, "edith", "frank/any"),  # namespace editor
+            (self.anon, "anonymous-mike", "carol/pubwrite"),  # public_write scene
+        )
+        for user, username, ns_scene in cases:
+            with self.subTest(username=username, scene=ns_scene):
+                claims = self.claims(
+                    user=user,
+                    username=username,
+                    realm=REALM,
+                    ns_scene=ns_scene,
+                    ids=make_ids(username, renderfusionid=True),
+                )
+                client = f"{username}_0000000001_web"
+                self.assertEqual(
+                    host_topics(claims, client),
+                    [
+                        f"realm/s/{ns_scene}/r/{client}/-",
+                        f"realm/s/{ns_scene}/r/{client}/-/+",
+                        f"realm/s/{ns_scene}/r/+/+/-/#",
+                    ],
+                )
+
+    def test_no_host_grants_without_write_rights(self):
+        cases = (
+            (self.bob, "bob", "carol/plain"),  # no grant
+            (self.edith, "edith", "carol/viewonly"),  # scene viewer
+            (self.edith, "edith", "grace/any"),  # namespace viewer
+            (self.anon, "anonymous-mike", "carol/plain"),  # anonymous visitor
+        )
+        for user, username, ns_scene in cases:
+            with self.subTest(username=username, scene=ns_scene):
+                claims = self.claims(
+                    user=user,
+                    username=username,
+                    realm=REALM,
+                    ns_scene=ns_scene,
+                    ids=make_ids(username, renderfusionid=True, environmentid=True),
+                )
+                self.assertEqual(host_topics(claims, f"{username}_0000000001_web"), [])
+
+    def test_general_token_grants_no_host_rights(self):
+        claims = self.claims(
+            user=self.bob,
+            username="bob",
+            realm=REALM,
+            ids=make_ids("bob", renderfusionid=True, environmentid=True),
+        )
+        self.assertEqual(host_topics(claims, "bob_0000000001_web"), [])
 
     def test_non_owner_without_grant_gets_only_public_scene_rights(self):
         """bob on carol's default scene: read-only there, plus his own namespace."""
@@ -571,6 +684,35 @@ class AuthenticatedScenePermissionTests(ArenaTokenTestCase):
                 f"namespace viewer must not get object write: {topic}",
             )
 
+    def test_user_without_read_or_write_gets_nothing_for_the_scene(self):
+        """bob on carol's unreadable scene keeps his own namespace and devices, nothing of carol's."""
+        claims = self.claims(
+            user=self.bob,
+            username="bob",
+            realm=REALM,
+            ns_scene="carol/noread",
+            ids=make_ids("bob", camid=True),
+        )
+        for topic in claims["publ"] + claims["subs"]:
+            self.assertNotIn("/carol/", topic)
+        self.assertIn("realm/d/bob/#", claims["publ"])
+        self.assertIn("realm/s/bob/+/o/bob_0000000001_web/#", claims["publ"])
+        self.assertIn("realm/s/bob/+/+/+/+", claims["subs"])
+
+    def test_viewer_of_unreadable_scene_keeps_read_and_presence(self):
+        private = Scene.objects.create(name="carol/private", public_read=False)
+        private.viewers.add(self.edith)
+        uid = "edith_0000000001"
+        claims = self.claims(
+            user=self.edith,
+            username="edith",
+            realm=REALM,
+            ns_scene="carol/private",
+            ids=make_ids("edith", camid=True),
+        )
+        self.assertIn("realm/s/carol/private/+/+/+", claims["subs"])
+        self.assertIn(f"realm/s/carol/private/+/{uid}_web/{uid}", claims["publ"])
+
     def test_grants_for_other_scenes_are_scoped_out_of_a_scene_token(self):
         """Asking for carol/shared must not also hand over grants on grace/*."""
         claims = self.claims(
@@ -613,6 +755,35 @@ class AuthenticatedScenePermissionTests(ArenaTokenTestCase):
                 for stream in ("stdout", "stderr"):
                     topic = f"realm/s/{ns_scene}/p/rt1/mod1/-/{stream}"
                     self.assertTrue(any(filter_covers(sub, topic) for sub in claims["subs"]), topic)
+
+
+    def test_only_owners_editors_and_staff_publish_runtime_topics(self):
+        """Everyone in a scene may list its namespace's runtimes; only its writers may publish there.
+
+        Starting a program is a request on the scene's own program topic, which readers keep.
+        """
+        cases = (
+            (self.bob, "bob", "bob/scene1", True),  # owner
+            (self.staff, "root", "carol/plain", True),  # staff
+            (self.edith, "edith", "carol/shared", True),  # scene editor
+            (self.edith, "edith", "frank/any", True),  # namespace editor
+            (self.edith, "edith", "carol/viewonly", False),  # scene viewer
+            (self.edith, "edith", "grace/any", False),  # namespace viewer
+            (self.bob, "bob", "carol/plain", False),  # no grant
+            (self.anon, "anonymous-mike", "carol/plain", False),  # anonymous visitor
+            (self.anon, "anonymous-mike", "carol/pubwrite", False),  # public_write scene
+        )
+        for user, username, ns_scene, publishes in cases:
+            with self.subTest(username=username, scene=ns_scene):
+                claims = self.claims(
+                    user=user, username=username, realm=REALM, ns_scene=ns_scene, ids=make_ids(username)
+                )
+                namespace = ns_scene.split("/")[0]
+                runtimes = f"realm/g/{namespace}/p/+"
+                self.assertIn(runtimes, claims["subs"])
+                self.assertEqual(runtimes in claims["publ"], publishes)
+                start = f"realm/s/{ns_scene}/p/{username}_0000000001_web/{username}_0000000001"
+                self.assertTrue(any(filter_covers(pub, start) for pub in claims["publ"]), start)
 
 
 class GeneralContextTokenTests(ArenaTokenTestCase):
@@ -756,6 +927,33 @@ class ApiV1TokenTests(ArenaTokenTestCase):
         )
         self.assertEqual(claims["publ"], ["$NETWORK/latency", "realm/env/public/#"])
         self.assertEqual(claims["subs"], ["realm/s/public/#"])
+
+    def test_public_read_disabled_keeps_public_namespace_only(self):
+        claims = self.claims(
+            user=self.anon,
+            username="anonymous-mike",
+            realm=REALM,
+            ns_scene="carol/noread",
+            ids=make_ids("anonymous-mike", camid=True),
+            version="v1",
+        )
+        self.assertEqual(claims["publ"], ["$NETWORK/latency", "realm/env/public/#"])
+        self.assertEqual(claims["subs"], ["realm/s/public/#"])
+
+    def test_scene_editor_of_unreadable_scene_keeps_access(self):
+        private = Scene.objects.create(name="carol/private", public_read=False)
+        private.editors.add(self.edith)
+        claims = self.claims(
+            user=self.edith,
+            username="edith",
+            realm=REALM,
+            ns_scene="carol/private",
+            ids=make_ids("edith", camid=True),
+            version="v1",
+        )
+        self.assertIn("realm/s/carol/private/#", claims["subs"])
+        self.assertIn("realm/s/carol/private/#", claims["publ"])
+        self.assertIn("realm/c/carol/o/#", claims["subs"])
 
     def test_owner_scene_topics(self):
         claims = self.claims(

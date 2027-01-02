@@ -56,7 +56,9 @@ graph TD
 | [users/utils.py](users/utils.py) | Shared utilities | `scene_edit_permission`, `namespace_edit_permission`, `get_my_edit_scenes`, `get_user_from_id_token` |
 | [users/schemas.py](users/schemas.py) | API request/response schemas | `MQTTAuthRequestSchema`, `SceneSchema` |
 | [users/persistence.py](users/persistence.py) | Persistence DB queries | `read_persist_scene_objects` |
-| [manage.py](manage.py) | Django management CLI | `createsuperuser`, `migrate`, `runserver` |
+| [users/token_examples.py](users/token_examples.py) | Example tokens behind [docs/mqtt-v1.md](docs/mqtt-v1.md) and [docs/mqtt-v2.md](docs/mqtt-v2.md) | `Example`, `Section`, `V2_SECTIONS`, `create_world`, `render_docs` |
+| [users/management/commands/token_examples.py](users/management/commands/token_examples.py) | `manage.py token_examples`: rewrites or checks the token docs | `--check` |
+| [manage.py](manage.py) | Django management CLI | `createsuperuser`, `migrate`, `runserver`, `token_examples` |
 
 ## Feature Requirements
 
