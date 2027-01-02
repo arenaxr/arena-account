@@ -16,7 +16,7 @@ from .models import (
     Namespace,
     Scene,
 )
-from .versioning import API_V2
+from .versioning import API_V1, API_V2
 
 PUBLIC_NAMESPACE = "public"
 ANON_REGEX = "anonymous-(?=.*?[a-zA-Z].*?[a-zA-Z])"
@@ -142,19 +142,20 @@ def generate_arena_token(
 SceneRights = namedtuple("SceneRights", ["read", "write", "granted_write"])
 
 
-def scene_rights(user, username, namespace, sceneid, perm):
-    """What the user may do in the requested scene, following the v2 grants.
+def scene_rights(user, username, namespace, sceneid, perm, version=API_V2):
+    """What the user may do in the requested scene.
 
     granted_write comes from the user's own rights: staff, the namespace owner, or an editor of the
-    scene or its namespace. read and write also count the scene's public settings, which apply to
-    users who are not logged in only when the scene admits anonymous users.
+    scene or its namespace. v1 knows only scene editors, and no viewers. read and write also count
+    the scene's public settings, which apply to users who are not logged in only when the scene
+    admits anonymous users.
     """
     granted_read = granted_write = False
     if user.is_authenticated:
+        scene_name = f"{namespace}/{sceneid}"
         if user.is_staff or namespace == username:
             granted_read = granted_write = True
-        else:
-            scene_name = f"{namespace}/{sceneid}"
+        elif version == API_V2:
             granted_write = (
                 Namespace.objects.filter(name=namespace, editors=user).exists()
                 or Scene.objects.filter(name=scene_name, editors=user).exists()
@@ -163,6 +164,8 @@ def scene_rights(user, username, namespace, sceneid, perm):
                 Namespace.objects.filter(name=namespace, viewers=user).exists()
                 or Scene.objects.filter(name=scene_name, viewers=user).exists()
             )
+        else:
+            granted_read = granted_write = Scene.objects.filter(name=scene_name, editors=user).exists()
     admitted = user.is_authenticated or perm["anonymous_users"]
     return SceneRights(
         read=granted_read or (admitted and perm["public_read"]),
@@ -222,9 +225,10 @@ def set_scene_perms_api_v1(
     pubs.append(f"{realm}/env/{PUBLIC_NAMESPACE}/#")
     # anon/non-owners have rights to view scene objects only
     if sceneid and not user.is_staff:
+        rights = scene_rights(user, username, namespace, sceneid, perm, version=API_V1)
+        if not rights.read and not rights.write:
+            return pubs, subs  # anonymous users refused, or neither read nor write access
         # did the user set specific public read or public write?
-        if not user.is_authenticated and not perm["anonymous_users"]:
-            return pubs, subs  # anonymous not permitted
         if perm["public_read"]:
             subs.append(f"{realm}/s/{namespace}/{sceneid}/#")
             # Interactivity to extent of viewing objects is similar to publishing env
@@ -317,16 +321,17 @@ def set_scene_perms_api_v2(
                     topicv2_add_scene_reader(pubs, subs, realm, u_scene.namespace, u_scene.sceneid, ids)
     # anon/non-owners have rights to view scene objects only
     if sceneid:
+        rights = scene_rights(user, username, namespace, sceneid, perm)
+        if not rights.read and not rights.write:
+            return pubs, subs  # anonymous users refused, or neither read nor write access
         # did the user set specific public read or public write?
-        if not user.is_authenticated and not perm["anonymous_users"]:
-            return pubs, subs  # anonymous not permitted
         # objectid - o
         if perm["public_read"]:
             topicv2_add_scene_reader(pubs, subs, realm, namespace, sceneid, ids)
         if perm["public_write"]:
             topicv2_add_scene_writer(pubs, subs, realm, namespace, sceneid, ids)
         # render-fusion/environment hosts: only for the requested scene, and only for its writers
-        if "userid" in ids and scene_rights(user, username, namespace, sceneid, perm).write:
+        if "userid" in ids and rights.write:
             if "renderfusionid" in ids:
                 topicv2_add_rrhost(pubs, subs, realm, namespace, sceneid, ids["userclient"])
             if "environmentid" in ids:

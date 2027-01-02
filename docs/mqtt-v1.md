@@ -381,22 +381,10 @@ The scene is not readable by the public.
 MQTT Publish topics:
 
 - `$NETWORK/latency`
-- `realm/c/alice/o/0123456789_anonymous-guestMDEyMzQ1Njc4OV9hbm9ueW1vdXMtZ3Vlc3Q=`
-- `realm/c/alice/p/+/0123456789_anonymous-guestMDEyMzQ1Njc4OV9hbm9ueW1vdXMtZ3Vlc3Q=`
 - `realm/env/public/#`
-- `realm/g/a/#`
-- `realm/proc/#`
-- `realm/s/alice/private/camera_0123456789_anonymous-guest`
-- `realm/s/alice/private/camera_0123456789_anonymous-guest/#`
-- `realm/s/alice/private/handLeft_0123456789_anonymous-guest`
-- `realm/s/alice/private/handRight_0123456789_anonymous-guest`
 
 MQTT Subscribe topics:
 
-- `realm/c/alice/o/#`
-- `realm/c/alice/p/0123456789_anonymous-guest/#`
-- `realm/g/a/#`
-- `realm/proc/#`
 - `realm/s/public/#`
 
 ### Anonymous users off
