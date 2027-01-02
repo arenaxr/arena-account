@@ -32,10 +32,10 @@ DEBUG = os.getenv("DEBUG", "False").lower() in ("1", "true", "yes")
 
 # SECURITY WARNING: keep the secret key used in production secret!
 # It signs sessions, CSRF tokens and password reset links, so every deployment sets its own.
-# Only test runs, which keep nothing, get a throwaway key.
+# Only test runs and the token_examples command, which keep nothing, get a throwaway key.
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
-    if sys.argv[1:2] == ["test"]:
+    if sys.argv[1:2] in (["test"], ["token_examples"]):
         SECRET_KEY = get_random_secret_key()
     else:
         raise ImproperlyConfigured("The SECRET_KEY environment variable is not set.")

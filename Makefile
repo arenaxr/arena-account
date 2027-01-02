@@ -14,6 +14,9 @@ env/bin/activate: requirements.txt
 test: env
 	. env/bin/activate; ${PYTHON3} manage.py test
 
+token-docs: env
+	. env/bin/activate; ${PYTHON3} manage.py token_examples
+
 migrate: env
 	. env/bin/activate; ${PYTHON3} manage.py makemigrations; ${PYTHON3} manage.py migrate;
 
