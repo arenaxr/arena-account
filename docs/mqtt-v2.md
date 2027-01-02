@@ -59,7 +59,6 @@ A visitor who is not logged in opens a scene on its page.
 MQTT Publish topics:
 
 - `$NETWORK/latency`
-- `realm/g/alice/p/+`
 - `realm/s/alice/lobby/+/anonymous-guest_0123456789_web/anonymous-guest_0123456789`
 - `realm/s/alice/lobby/+/anonymous-guest_0123456789_web/anonymous-guest_0123456789/+`
 - `realm/s/alice/lobby/u/anonymous-guest_0123456789_web/handLeft_anonymous-guest_0123456789`
@@ -87,7 +86,6 @@ MQTT Publish topics:
 
 - `$NETWORK/latency`
 - `realm/d/bob/#`
-- `realm/g/alice/p/+`
 - `realm/s/alice/lobby/+/bob_0123456789_web/bob_0123456789`
 - `realm/s/alice/lobby/+/bob_0123456789_web/bob_0123456789/+`
 - `realm/s/alice/lobby/u/bob_0123456789_web/handLeft_bob_0123456789`
@@ -190,7 +188,6 @@ MQTT Publish topics:
 
 - `$NETWORK/latency`
 - `realm/d/bob/#`
-- `realm/g/alice/p/+`
 - `realm/s/alice/showcase/+/bob_0123456789_web/bob_0123456789`
 - `realm/s/alice/showcase/+/bob_0123456789_web/bob_0123456789/+`
 - `realm/s/alice/showcase/u/bob_0123456789_web/handLeft_bob_0123456789`
@@ -261,7 +258,6 @@ MQTT Publish topics:
 
 - `$NETWORK/latency`
 - `realm/d/bob/#`
-- `realm/g/dave/p/+`
 - `realm/s/bob/+/o/bob_0123456789_web/#`
 - `realm/s/bob/+/p/+/#`
 - `realm/s/dave/gallery/+/bob_0123456789_web/bob_0123456789`
@@ -417,7 +413,6 @@ MQTT Publish topics:
 
 - `$NETWORK/latency`
 - `realm/d/bob/#`
-- `realm/g/alice/p/+`
 - `realm/s/alice/lobby/+/bob_0123456789_unity/bob_0123456789`
 - `realm/s/alice/lobby/+/bob_0123456789_unity/bob_0123456789/+`
 - `realm/s/bob/+/o/bob_0123456789_unity/#`
@@ -486,7 +481,6 @@ Anyone may change the scene's objects.
 MQTT Publish topics:
 
 - `$NETWORK/latency`
-- `realm/g/alice/p/+`
 - `realm/s/alice/whiteboard/+/anonymous-guest_0123456789_web/anonymous-guest_0123456789`
 - `realm/s/alice/whiteboard/+/anonymous-guest_0123456789_web/anonymous-guest_0123456789/+`
 - `realm/s/alice/whiteboard/o/anonymous-guest_0123456789_web/#`
@@ -516,7 +510,6 @@ The scene shows no user avatars, presence or chat.
 MQTT Publish topics:
 
 - `$NETWORK/latency`
-- `realm/g/alice/p/+`
 - `realm/s/alice/no-avatars/d/anonymous-guest_0123456789_web/anonymous-guest_0123456789/-`
 - `realm/s/alice/no-avatars/e/anonymous-guest_0123456789_web/anonymous-guest_0123456789/-`
 - `realm/s/alice/no-avatars/p/anonymous-guest_0123456789_web/anonymous-guest_0123456789`
@@ -541,7 +534,6 @@ The scene has no video call.
 MQTT Publish topics:
 
 - `$NETWORK/latency`
-- `realm/g/alice/p/+`
 - `realm/s/alice/no-video/+/anonymous-guest_0123456789_web/anonymous-guest_0123456789`
 - `realm/s/alice/no-video/+/anonymous-guest_0123456789_web/anonymous-guest_0123456789/+`
 - `realm/s/alice/no-video/u/anonymous-guest_0123456789_web/handLeft_anonymous-guest_0123456789`

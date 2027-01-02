@@ -248,7 +248,6 @@ class AnonymousScenePermissionTests(ArenaTokenTestCase):
             claims["publ"],
             [
                 "$NETWORK/latency",
-                "realm/g/carol/p/+",
                 f"realm/s/carol/plain/+/{uid}_web/{uid}",
                 f"realm/s/carol/plain/+/{uid}_web/{uid}/+",
                 f"realm/s/carol/plain/u/{uid}_web/handLeft_{uid}",
@@ -317,7 +316,6 @@ class AnonymousScenePermissionTests(ArenaTokenTestCase):
             claims["publ"],
             [
                 "$NETWORK/latency",
-                "realm/g/carol/p/+",
                 f"realm/s/carol/pubwrite/+/{uid}_web/{uid}",
                 f"realm/s/carol/pubwrite/+/{uid}_web/{uid}/+",
                 f"realm/s/carol/pubwrite/o/{uid}_web/#",
@@ -354,7 +352,6 @@ class AnonymousScenePermissionTests(ArenaTokenTestCase):
             claims["publ"],
             [
                 "$NETWORK/latency",
-                "realm/g/carol/p/+",
                 f"realm/s/carol/nousers/d/{uid}_web/{uid}/-",
                 f"realm/s/carol/nousers/e/{uid}_web/{uid}/-",
                 f"realm/s/carol/nousers/p/{uid}_web/{uid}",
@@ -727,6 +724,35 @@ class AuthenticatedScenePermissionTests(ArenaTokenTestCase):
                 for stream in ("stdout", "stderr"):
                     topic = f"realm/s/{ns_scene}/p/rt1/mod1/-/{stream}"
                     self.assertTrue(any(filter_covers(sub, topic) for sub in claims["subs"]), topic)
+
+
+    def test_only_owners_editors_and_staff_publish_runtime_topics(self):
+        """Everyone in a scene may list its namespace's runtimes; only its writers may publish there.
+
+        Starting a program is a request on the scene's own program topic, which readers keep.
+        """
+        cases = (
+            (self.bob, "bob", "bob/scene1", True),  # owner
+            (self.staff, "root", "carol/plain", True),  # staff
+            (self.edith, "edith", "carol/shared", True),  # scene editor
+            (self.edith, "edith", "frank/any", True),  # namespace editor
+            (self.edith, "edith", "carol/viewonly", False),  # scene viewer
+            (self.edith, "edith", "grace/any", False),  # namespace viewer
+            (self.bob, "bob", "carol/plain", False),  # no grant
+            (self.anon, "anonymous-mike", "carol/plain", False),  # anonymous visitor
+            (self.anon, "anonymous-mike", "carol/pubwrite", False),  # public_write scene
+        )
+        for user, username, ns_scene, publishes in cases:
+            with self.subTest(username=username, scene=ns_scene):
+                claims = self.claims(
+                    user=user, username=username, realm=REALM, ns_scene=ns_scene, ids=make_ids(username)
+                )
+                namespace = ns_scene.split("/")[0]
+                runtimes = f"realm/g/{namespace}/p/+"
+                self.assertIn(runtimes, claims["subs"])
+                self.assertEqual(runtimes in claims["publ"], publishes)
+                start = f"realm/s/{ns_scene}/p/{username}_0000000001_web/{username}_0000000001"
+                self.assertTrue(any(filter_covers(pub, start) for pub in claims["publ"]), start)
 
 
 class GeneralContextTokenTests(ArenaTokenTestCase):

@@ -363,10 +363,14 @@ def set_scene_perms_api_v2(
         pubs.append(f"{realm}/s/{namespace}/{sceneid}/e/{ids['userclient']}/{ids['userid']}/-")
         pubs.append(f"{realm}/s/{namespace}/{sceneid}/d/{ids['userclient']}/{ids['userid']}/-")
     # scene runtime manager
-    # sub (client): {runtime_realm}/g/<ns>/p/{runtime_uuid}
-    if namespace:
+    # runtimes announce themselves, keep alive and leave on {runtime_realm}/g/<ns>/p/{runtime_uuid}
+    # sub (client): everyone in the scene may list them
+    # pub: only the scene's owner, editors and staff; starting a program goes to the scene's own
+    # program topic instead (see below)
+    if sceneid:
         subs.append(f"{realm}/g/{namespace}/p/+")
-        pubs.append(f"{realm}/g/{namespace}/p/+")
+        if rights.granted_write:
+            pubs.append(f"{realm}/g/{namespace}/p/+")
     else:
         # no scene requested, e.g. the dashboard: list runtimes only, so read without write.
         # Anyone can already read the public ones with a token for any public scene.
