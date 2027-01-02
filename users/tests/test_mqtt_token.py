@@ -413,23 +413,54 @@ class JitsiClaimTests(ArenaTokenTestCase):
         for claim in ("aud", "iss", "room"):
             self.assertNotIn(claim, claims)
 
-    def test_jitsi_claims_still_minted_when_anonymous_users_disabled(self):
-        """Documents current behaviour, which looks like a gap.
+    def test_no_jitsi_claims_when_anonymous_users_disabled(self):
+        """A caller refused every topic of the scene gets no video call for it either."""
+        for version in ("v2", "v1"):
+            with self.subTest(version=version):
+                claims = self.claims(
+                    user=self.anon,
+                    username="anonymous-mike",
+                    realm=REALM,
+                    ns_scene="carol/noanon",
+                    ids=make_ids("anonymous-mike", camid=True),
+                    version=version,
+                )
+                for claim in ("aud", "iss", "room"):
+                    self.assertNotIn(claim, claims)
 
-        The a/v block only consults the 'users' and 'video_conference' flags, so
-        an anonymous caller who is refused every MQTT topic on the scene
-        (anonymous_users=False) still receives aud/iss/room for that scene's
-        Jitsi room. Pinned here so any change to this is deliberate.
-        """
+    def test_no_jitsi_claims_without_read_or_write_access(self):
+        for user, username in ((self.anon, "anonymous-mike"), (self.bob, "bob")):
+            with self.subTest(username=username):
+                claims = self.claims(
+                    user=user,
+                    username=username,
+                    realm=REALM,
+                    ns_scene="carol/noread",
+                    ids=make_ids(username, camid=True),
+                )
+                for claim in ("aud", "iss", "room"):
+                    self.assertNotIn(claim, claims)
+
+    def test_jitsi_claims_for_granted_users_of_an_unreadable_scene(self):
+        private = Scene.objects.create(name="carol/private", public_read=False)
+        private.viewers.add(self.edith)
         claims = self.claims(
-            user=self.anon,
-            username="anonymous-mike",
+            user=self.edith,
+            username="edith",
+            realm=REALM,
+            ns_scene="carol/private",
+            ids=make_ids("edith", camid=True),
+        )
+        self.assertEqual(claims["room"], "carol_private")
+
+    def test_jitsi_claims_for_logged_in_users_when_anonymous_users_disabled(self):
+        claims = self.claims(
+            user=self.bob,
+            username="bob",
             realm=REALM,
             ns_scene="carol/noanon",
-            ids=make_ids("anonymous-mike", camid=True),
+            ids=make_ids("bob", camid=True),
         )
-        self.assertEqual(claims["publ"], ["$NETWORK/latency"])
-        self.assertEqual(claims["aud"], "arena")
         self.assertEqual(claims["room"], "carol_noanon")
 
     def test_no_jitsi_claims_when_users_disabled(self):

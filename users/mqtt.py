@@ -16,7 +16,7 @@ from .models import (
     Namespace,
     Scene,
 )
-from .versioning import API_V1, API_V2
+from .versioning import API_V2
 
 PUBLIC_NAMESPACE = "public"
 ANON_REGEX = "anonymous-(?=.*?[a-zA-Z].*?[a-zA-Z])"
@@ -70,16 +70,6 @@ def generate_arena_token(
         perm["video"] = p.video_conference
         perm["users"] = p.users
 
-    # add jitsi server params if a/v scene
-    if ns_scene and "camid" in ids and perm["users"] and perm["video"]:
-        host = os.getenv("HOSTNAME")
-        headers = {"kid": host}
-        payload["aud"] = "arena"
-        payload["iss"] = "arena-account"
-        # we use the scene name as the jitsi room name, handle RFC 3986 reserved chars as = '_'
-        roomname = re.sub(r"[!#$&'()*+,\/:;=?@[\]]", "_", ns_scene.lower())
-        payload["room"] = roomname
-
     # ns_scene, ns_device can/must contain only one '/'
     namespace = sceneid = deviceid = None
     if ns_scene:
@@ -95,6 +85,20 @@ def generate_arena_token(
         namespace = parts[0]
         deviceid = parts[1]
 
+    # what the user may do in the requested scene
+    rights = scene_rights(user, username, namespace, sceneid, perm, version=version) if sceneid else None
+
+    # add jitsi server params if a/v scene, for users admitted to it
+    admitted = sceneid and (rights.read or rights.write)
+    if admitted and "camid" in ids and perm["users"] and perm["video"]:
+        host = os.getenv("HOSTNAME")
+        headers = {"kid": host}
+        payload["aud"] = "arena"
+        payload["iss"] = "arena-account"
+        # we use the scene name as the jitsi room name, handle RFC 3986 reserved chars as = '_'
+        roomname = re.sub(r"[!#$&'()*+,\/:;=?@[\]]", "_", ns_scene.lower())
+        payload["room"] = roomname
+
     pubs = []
     subs = []
 
@@ -102,9 +106,9 @@ def generate_arena_token(
     # scene and user session permissions
     if not deviceid:
         if version == API_V2:
-            pubs, subs = set_scene_perms_api_v2(user, username, realm, namespace, sceneid, ids, perm)
+            pubs, subs = set_scene_perms_api_v2(user, username, realm, namespace, sceneid, ids, perm, rights)
         else:
-            pubs, subs = set_scene_perms_api_v1(user, username, realm, namespace, sceneid, ids, perm)
+            pubs, subs = set_scene_perms_api_v1(user, username, realm, namespace, sceneid, ids, perm, rights)
 
     # -- NON-VERSIONED API TOPICS --
     # device permissions
@@ -182,6 +186,7 @@ def set_scene_perms_api_v1(
     sceneid,
     ids,
     perm,
+    rights,
 ):
     """V1 Topic Notes:
     Does _NOT_ use ./topics.py
@@ -225,7 +230,6 @@ def set_scene_perms_api_v1(
     pubs.append(f"{realm}/env/{PUBLIC_NAMESPACE}/#")
     # anon/non-owners have rights to view scene objects only
     if sceneid and not user.is_staff:
-        rights = scene_rights(user, username, namespace, sceneid, perm, version=API_V1)
         if not rights.read and not rights.write:
             return pubs, subs  # anonymous users refused, or neither read nor write access
         # did the user set specific public read or public write?
@@ -275,6 +279,7 @@ def set_scene_perms_api_v2(
     sceneid,
     ids,
     perm,
+    rights,
 ):
     """V2 Topic Notes:
     See ./topics.py
@@ -321,7 +326,6 @@ def set_scene_perms_api_v2(
                     topicv2_add_scene_reader(pubs, subs, realm, u_scene.namespace, u_scene.sceneid, ids)
     # anon/non-owners have rights to view scene objects only
     if sceneid:
-        rights = scene_rights(user, username, namespace, sceneid, perm)
         if not rights.read and not rights.write:
             return pubs, subs  # anonymous users refused, or neither read nor write access
         # did the user set specific public read or public write?

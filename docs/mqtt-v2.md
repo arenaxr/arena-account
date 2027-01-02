@@ -440,7 +440,7 @@ The scene is not readable by the public.
 - User: `anonymous-guest`, not logged in
 - Scene settings: public read off
 - Token: `sub` is `anonymous-guest`, expires 6 hours after it is issued
-- Video call: `aud` is `arena`, `iss` is `arena-account`, `room` is `alice_private`; header `kid` is the server's `HOSTNAME`
+- Video call: none
 
 MQTT Publish topics:
 
@@ -458,7 +458,7 @@ The scene does not admit users who are not logged in.
 - User: `anonymous-guest`, not logged in
 - Scene settings: anonymous users off
 - Token: `sub` is `anonymous-guest`, expires 6 hours after it is issued
-- Video call: `aud` is `arena`, `iss` is `arena-account`, `room` is `alice_no-guests`; header `kid` is the server's `HOSTNAME`
+- Video call: none
 
 MQTT Publish topics:
 
