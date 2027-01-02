@@ -594,6 +594,7 @@ MQTT Subscribe topics:
 
 - `$NETWORK`
 - `realm/g/bob/p/+`
+- `realm/g/carol/p/+`
 - `realm/g/public/p/+`
 - `realm/s/alice/shared/+/+/+`
 - `realm/s/alice/shared/+/+/+/bob_0123456789/#`
@@ -629,8 +630,7 @@ MQTT Publish topics:
 MQTT Subscribe topics:
 
 - `$NETWORK`
-- `realm/g/admin/p/+`
-- `realm/g/public/p/+`
+- `realm/g/+/p/+`
 - `realm/s/+/+/+/+/+`
 - `realm/s/+/+/+/+/+/admin_0123456789/#`
 - `realm/s/+/+/p/+/#`

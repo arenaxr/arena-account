@@ -378,9 +378,15 @@ def set_scene_perms_api_v2(
     else:
         # no scene requested, e.g. the dashboard: list runtimes only, so read without write.
         # Anyone can already read the public ones with a token for any public scene.
+        # Logged-in users also list the namespaces they can edit: their own, those they were
+        # made an editor of, and for staff every namespace.
         subs.append(f"{realm}/g/{PUBLIC_NAMESPACE}/p/+")
-        if user.is_authenticated:
+        if user.is_staff:
+            subs.append(f"{realm}/g/+/p/+")
+        elif user.is_authenticated:
             subs.append(f"{realm}/g/{username}/p/+")
+            for e_namespace in Namespace.objects.filter(editors=user):
+                subs.append(f"{realm}/g/{e_namespace.name}/p/+")
     # pub (client): {runtime_realm}/s/<ns>/<scene>/p/{idTag}
     if sceneid and "userid" in ids:
         pubs.append(f"{realm}/s/{namespace}/{sceneid}/p/{ids['userclient']}/{ids['userid']}")
