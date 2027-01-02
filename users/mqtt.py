@@ -2,6 +2,7 @@ import base64
 import datetime
 import os
 import re
+from collections import namedtuple
 
 import jwt
 from django.conf import settings
@@ -136,6 +137,38 @@ def generate_arena_token(
         payload["subs"] = clean_topics(subs)
 
     return jwt.encode(payload, private_key, algorithm="RS256", headers=headers)
+
+
+SceneRights = namedtuple("SceneRights", ["read", "write", "granted_write"])
+
+
+def scene_rights(user, username, namespace, sceneid, perm):
+    """What the user may do in the requested scene, following the v2 grants.
+
+    granted_write comes from the user's own rights: staff, the namespace owner, or an editor of the
+    scene or its namespace. read and write also count the scene's public settings, which apply to
+    users who are not logged in only when the scene admits anonymous users.
+    """
+    granted_read = granted_write = False
+    if user.is_authenticated:
+        if user.is_staff or namespace == username:
+            granted_read = granted_write = True
+        else:
+            scene_name = f"{namespace}/{sceneid}"
+            granted_write = (
+                Namespace.objects.filter(name=namespace, editors=user).exists()
+                or Scene.objects.filter(name=scene_name, editors=user).exists()
+            )
+            granted_read = granted_write or (
+                Namespace.objects.filter(name=namespace, viewers=user).exists()
+                or Scene.objects.filter(name=scene_name, viewers=user).exists()
+            )
+    admitted = user.is_authenticated or perm["anonymous_users"]
+    return SceneRights(
+        read=granted_read or (admitted and perm["public_read"]),
+        write=granted_write or (admitted and perm["public_write"]),
+        granted_write=granted_write,
+    )
 
 
 def set_scene_perms_api_v1(
@@ -292,6 +325,12 @@ def set_scene_perms_api_v2(
             topicv2_add_scene_reader(pubs, subs, realm, namespace, sceneid, ids)
         if perm["public_write"]:
             topicv2_add_scene_writer(pubs, subs, realm, namespace, sceneid, ids)
+        # render-fusion/environment hosts: only for the requested scene, and only for its writers
+        if "userid" in ids and scene_rights(user, username, namespace, sceneid, perm).write:
+            if "renderfusionid" in ids:
+                topicv2_add_rrhost(pubs, subs, realm, namespace, sceneid, ids["userclient"])
+            if "environmentid" in ids:
+                topicv2_add_evhost(pubs, subs, realm, namespace, sceneid, ids["userclient"])
     # (all) everyone should be able to read all public scenes
     if not sceneid:
         topicv2_add_scene_reader(pubs, subs, realm, PUBLIC_NAMESPACE, "+", ids)
@@ -347,10 +386,6 @@ def topicv2_add_scene_writer(pubs, subs, realm, namespaceid, sceneid, ids):
     pubs.append(f"{realm}/s/{namespaceid}/{sceneid}/p/{ids['userclient']}/+")
     if "userid" in ids:
         pubs.append(f"{realm}/s/{namespaceid}/{sceneid}/o/{ids['userclient']}/+/+")
-        if sceneid and "renderfusionid" in ids:
-            topicv2_add_rrhost(pubs, subs, realm, namespaceid, sceneid, ids["userclient"])
-        if sceneid and "environmentid" in ids:
-            topicv2_add_evhost(pubs, subs, realm, namespaceid, sceneid, ids["userclient"])
     # scene runtime manager
     # pub (editor): {runtime_realm}/s/<ns>/<scene>/p/{runtime_uuid}/{module_uuid}/-/stdin
     # sub (editor): {runtime_realm}/s/<ns>/<scene>/p/{runtime_uuid}/{module_uuid}/-/out|err

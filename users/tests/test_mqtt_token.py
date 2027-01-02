@@ -14,6 +14,7 @@ Namespace permission rows.
 
 import datetime
 import os
+import re
 from unittest import mock
 
 import jwt
@@ -33,6 +34,15 @@ from users.tests.mqtt_keys import (
 
 REALM = "realm"
 
+
+
+def host_topics(claims, userclient):
+    """The render-fusion and environment host grants in a token: publish, then subscribe."""
+    host_pub = re.compile(rf"/[re]/{re.escape(userclient)}/-(/\+)?$")
+    host_sub = re.compile(r"/[re]/\+/\+/-/#$")
+    return [t for t in claims.get("publ", []) if host_pub.search(t)] + [
+        t for t in claims.get("subs", []) if host_sub.search(t)
+    ]
 
 @override_settings(MQTT_TOKEN_PRIVKEY=PRIVATE_KEY_PATH)
 class ArenaTokenTestCase(TestCase):
@@ -462,12 +472,72 @@ class AuthenticatedScenePermissionTests(ArenaTokenTestCase):
             ns_scene="bob/scene1",
             ids=make_ids("bob", renderfusionid=True, environmentid=True),
         )
-        self.assertIn("realm/s/bob/+/r/bob_0000000001_web/-", claims["publ"])
-        self.assertIn("realm/s/bob/+/r/bob_0000000001_web/-/+", claims["publ"])
-        self.assertIn("realm/s/bob/+/e/bob_0000000001_web/-", claims["publ"])
-        self.assertIn("realm/s/bob/+/e/bob_0000000001_web/-/+", claims["publ"])
-        self.assertIn("realm/s/bob/+/r/+/+/-/#", claims["subs"])
-        self.assertIn("realm/s/bob/+/e/+/+/-/#", claims["subs"])
+        self.assertEqual(
+            host_topics(claims, "bob_0000000001_web"),
+            [
+                "realm/s/bob/scene1/e/bob_0000000001_web/-",
+                "realm/s/bob/scene1/e/bob_0000000001_web/-/+",
+                "realm/s/bob/scene1/r/bob_0000000001_web/-",
+                "realm/s/bob/scene1/r/bob_0000000001_web/-/+",
+                "realm/s/bob/scene1/e/+/+/-/#",
+                "realm/s/bob/scene1/r/+/+/-/#",
+            ],
+        )
+
+    def test_host_grants_cover_only_the_requested_scene(self):
+        """Writers of the scene get host rights there, and nowhere else."""
+        cases = (
+            (self.bob, "bob", "bob/scene1"),  # owner
+            (self.staff, "root", "carol/plain"),  # staff
+            (self.edith, "edith", "carol/shared"),  # scene editor
+            (self.edith, "edith", "frank/any"),  # namespace editor
+            (self.anon, "anonymous-mike", "carol/pubwrite"),  # public_write scene
+        )
+        for user, username, ns_scene in cases:
+            with self.subTest(username=username, scene=ns_scene):
+                claims = self.claims(
+                    user=user,
+                    username=username,
+                    realm=REALM,
+                    ns_scene=ns_scene,
+                    ids=make_ids(username, renderfusionid=True),
+                )
+                client = f"{username}_0000000001_web"
+                self.assertEqual(
+                    host_topics(claims, client),
+                    [
+                        f"realm/s/{ns_scene}/r/{client}/-",
+                        f"realm/s/{ns_scene}/r/{client}/-/+",
+                        f"realm/s/{ns_scene}/r/+/+/-/#",
+                    ],
+                )
+
+    def test_no_host_grants_without_write_rights(self):
+        cases = (
+            (self.bob, "bob", "carol/plain"),  # no grant
+            (self.edith, "edith", "carol/viewonly"),  # scene viewer
+            (self.edith, "edith", "grace/any"),  # namespace viewer
+            (self.anon, "anonymous-mike", "carol/plain"),  # anonymous visitor
+        )
+        for user, username, ns_scene in cases:
+            with self.subTest(username=username, scene=ns_scene):
+                claims = self.claims(
+                    user=user,
+                    username=username,
+                    realm=REALM,
+                    ns_scene=ns_scene,
+                    ids=make_ids(username, renderfusionid=True, environmentid=True),
+                )
+                self.assertEqual(host_topics(claims, f"{username}_0000000001_web"), [])
+
+    def test_general_token_grants_no_host_rights(self):
+        claims = self.claims(
+            user=self.bob,
+            username="bob",
+            realm=REALM,
+            ids=make_ids("bob", renderfusionid=True, environmentid=True),
+        )
+        self.assertEqual(host_topics(claims, "bob_0000000001_web"), [])
 
     def test_non_owner_without_grant_gets_only_public_scene_rights(self):
         """bob on carol's default scene: read-only there, plus his own namespace."""

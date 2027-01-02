@@ -166,8 +166,9 @@ class Topicv2BuilderTests(unittest.TestCase):
         )
         self.assertEqual(self.subs, ["realm/s/ns/scene/p/+/#"])
 
-    def test_scene_writer_adds_render_fusion_host_topics(self):
-        ids = dict(self.ids, renderfusionid="-")
+    def test_scene_writer_never_adds_host_topics(self):
+        """Host rights are decided for the requested scene only, in set_scene_perms_api_v2."""
+        ids = dict(self.ids, renderfusionid="-", environmentid="-")
         topicv2_add_scene_writer(self.pubs, self.subs, "realm", "ns", "scene", ids)
         self.assertEqual(
             self.pubs,
@@ -175,40 +176,10 @@ class Topicv2BuilderTests(unittest.TestCase):
                 "realm/s/ns/scene/o/bob_1_web/#",
                 "realm/s/ns/scene/p/bob_1_web/+",
                 "realm/s/ns/scene/o/bob_1_web/+/+",
-                "realm/s/ns/scene/r/bob_1_web/-",
-                "realm/s/ns/scene/r/bob_1_web/-/+",
                 "realm/s/ns/scene/p/+/#",
             ],
         )
-        self.assertEqual(
-            self.subs,
-            [
-                "realm/s/ns/scene/r/+/+/-/#",
-                "realm/s/ns/scene/p/+/#",
-            ],
-        )
-
-    def test_scene_writer_adds_environment_host_topics(self):
-        ids = dict(self.ids, environmentid="-")
-        topicv2_add_scene_writer(self.pubs, self.subs, "realm", "ns", "scene", ids)
-        self.assertEqual(
-            self.pubs,
-            [
-                "realm/s/ns/scene/o/bob_1_web/#",
-                "realm/s/ns/scene/p/bob_1_web/+",
-                "realm/s/ns/scene/o/bob_1_web/+/+",
-                "realm/s/ns/scene/e/bob_1_web/-",
-                "realm/s/ns/scene/e/bob_1_web/-/+",
-                "realm/s/ns/scene/p/+/#",
-            ],
-        )
-        self.assertEqual(
-            self.subs,
-            [
-                "realm/s/ns/scene/e/+/+/-/#",
-                "realm/s/ns/scene/p/+/#",
-            ],
-        )
+        self.assertEqual(self.subs, ["realm/s/ns/scene/p/+/#"])
 
     def test_rrhost_topics(self):
         topicv2_add_rrhost(self.pubs, self.subs, "realm", "ns", "scene", "bob_1_web")

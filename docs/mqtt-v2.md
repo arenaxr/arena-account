@@ -358,10 +358,10 @@ MQTT Publish topics:
 - `realm/g/alice/p/+`
 - `realm/s/alice/+/o/alice_0123456789_unity/#`
 - `realm/s/alice/+/p/+/#`
-- `realm/s/alice/+/r/alice_0123456789_unity/-`
-- `realm/s/alice/+/r/alice_0123456789_unity/-/+`
 - `realm/s/alice/lobby/+/alice_0123456789_unity/alice_0123456789`
 - `realm/s/alice/lobby/+/alice_0123456789_unity/alice_0123456789/+`
+- `realm/s/alice/lobby/r/alice_0123456789_unity/-`
+- `realm/s/alice/lobby/r/alice_0123456789_unity/-/+`
 
 MQTT Subscribe topics:
 
@@ -370,7 +370,7 @@ MQTT Subscribe topics:
 - `realm/s/alice/+/+/+/+`
 - `realm/s/alice/+/+/+/+/alice_0123456789/#`
 - `realm/s/alice/+/p/+/#`
-- `realm/s/alice/+/r/+/+/-/#`
+- `realm/s/alice/lobby/r/+/+/-/#`
 
 ### Environment host
 
@@ -387,12 +387,12 @@ MQTT Publish topics:
 - `$NETWORK/latency`
 - `realm/d/alice/#`
 - `realm/g/alice/p/+`
-- `realm/s/alice/+/e/alice_0123456789_py/-`
-- `realm/s/alice/+/e/alice_0123456789_py/-/+`
 - `realm/s/alice/+/o/alice_0123456789_py/#`
 - `realm/s/alice/+/p/+/#`
 - `realm/s/alice/lobby/+/alice_0123456789_py/alice_0123456789`
 - `realm/s/alice/lobby/+/alice_0123456789_py/alice_0123456789/+`
+- `realm/s/alice/lobby/e/alice_0123456789_py/-`
+- `realm/s/alice/lobby/e/alice_0123456789_py/-/+`
 
 MQTT Subscribe topics:
 
@@ -400,8 +400,8 @@ MQTT Subscribe topics:
 - `realm/g/alice/p/+`
 - `realm/s/alice/+/+/+/+`
 - `realm/s/alice/+/+/+/+/alice_0123456789/#`
-- `realm/s/alice/+/e/+/+/-/#`
 - `realm/s/alice/+/p/+/#`
+- `realm/s/alice/lobby/e/+/+/-/#`
 
 ### Host request without write rights
 
@@ -420,12 +420,8 @@ MQTT Publish topics:
 - `realm/g/alice/p/+`
 - `realm/s/alice/lobby/+/bob_0123456789_unity/bob_0123456789`
 - `realm/s/alice/lobby/+/bob_0123456789_unity/bob_0123456789/+`
-- `realm/s/bob/+/e/bob_0123456789_unity/-`
-- `realm/s/bob/+/e/bob_0123456789_unity/-/+`
 - `realm/s/bob/+/o/bob_0123456789_unity/#`
 - `realm/s/bob/+/p/+/#`
-- `realm/s/bob/+/r/bob_0123456789_unity/-`
-- `realm/s/bob/+/r/bob_0123456789_unity/-/+`
 
 MQTT Subscribe topics:
 
@@ -435,9 +431,7 @@ MQTT Subscribe topics:
 - `realm/s/alice/lobby/+/+/+/bob_0123456789/#`
 - `realm/s/bob/+/+/+/+`
 - `realm/s/bob/+/+/+/+/bob_0123456789/#`
-- `realm/s/bob/+/e/+/+/-/#`
 - `realm/s/bob/+/p/+/#`
-- `realm/s/bob/+/r/+/+/-/#`
 
 ## Scene settings
 
