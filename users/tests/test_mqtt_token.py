@@ -830,10 +830,23 @@ class GeneralContextTokenTests(ArenaTokenTestCase):
             ],
         )
 
-    def test_staff_general_token_lists_own_and_public_runtimes(self):
+    def test_staff_general_token_lists_every_runtime(self):
         claims = self.claims(user=self.staff, username="root", realm=REALM, ids=make_ids("root"))
         runtimes = [topic for topic in claims["subs"] if topic.startswith("realm/g/")]
-        self.assertEqual(runtimes, ["realm/g/public/p/+", "realm/g/root/p/+"])
+        self.assertEqual(runtimes, ["realm/g/+/p/+"])
+
+    def test_general_token_lists_runtimes_in_namespaces_the_user_edits(self):
+        """edith edits the namespace frank and only views grace: she lists her own, frank's and public runtimes."""
+        claims = self.claims(user=self.edith, username="edith", realm=REALM, ids=make_ids("edith"))
+        runtimes = [topic for topic in claims["subs"] if topic.startswith("realm/g/")]
+        self.assertEqual(runtimes, ["realm/g/edith/p/+", "realm/g/frank/p/+", "realm/g/public/p/+"])
+
+    def test_anonymous_general_token_lists_public_runtimes_only(self):
+        claims = self.claims(
+            user=self.anon, username="anonymous-mike", realm=REALM, ids=make_ids("anonymous-mike")
+        )
+        runtimes = [topic for topic in claims["subs"] if topic.startswith("realm/g/")]
+        self.assertEqual(runtimes, ["realm/g/public/p/+"])
 
     def test_general_token_never_writes_to_runtimes(self):
         """Listing runtimes is read only; starting programs needs a token for a scene."""
